@@ -11,7 +11,7 @@ RUN pip install --no-cache-dir --upgrade pip \
     && addgroup --system app \
     && adduser --system --ingroup app app
 
-COPY --chown=app:app app ./app
+COPY --chown=app:app . .
 
 USER app
 
