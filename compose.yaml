@@ -1,0 +1,13 @@
+services:
+  server:
+    image: ${DOCKERHUB_USERNAME:-local}/ampi:${IMAGE_TAG:-local}
+    build:
+      context: ./server
+    ports:
+      - "127.0.0.1:${API_PORT:-8000}:8000"
+    restart: unless-stopped
+    init: true
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
