@@ -59,50 +59,27 @@ This Compose setup currently runs only the server. Redis, PostgreSQL, and the
 client are not included until those components are implemented/configured. The
 server port is bound to localhost; use a reverse proxy for external access.
 
-### CI and Docker Hub publishing
+### VPS deployment
 
-The `Main Docker CI` workflow validates Compose, builds every service image,
-starts the stack, and smoke-tests the server on pull requests to `main` and
-after merges to `main`. Configure `main` branch protection to require its
-`test` check before allowing a PR to merge. This workflow does not publish
-images.
-
-After you approve and merge `main` into `production`, the `Server CI/CD`
-workflow runs the same Compose checks and pushes all service images to Docker
-Hub, tagged with the production commit SHA. The VPS is not deployed to
-automatically.
-
-Docker Hub stores one image per Compose service; the Compose file stays in
-this repository and describes how to run those images together. The current
-stack has only the server. When the Next.js app is added as a Compose service,
-the same build-and-push command will include it.
-
-Add these repository secrets in GitHub:
+The `Server CI/CD` GitHub Actions workflow builds and smoke-tests the image on
+pull requests. Pushes to `main` publish it to GitHub Container Registry (GHCR)
+and deploy it over SSH. Configure these repository secrets:
 
 | Secret | Description |
 | --- | --- |
-| `DOCKERHUB_USERNAME` | Docker Hub account name |
-| `DOCKERHUB_TOKEN` | Docker Hub access token with permission to push |
+| `VPS_HOST` | VPS hostname or IP address |
+| `VPS_USER` | SSH user with permission to run Docker Compose |
+| `VPS_SSH_KEY` | Private SSH key for that user |
+| `VPS_KNOWN_HOSTS` | Verified SSH host-key entry for the VPS |
+| `VPS_DEPLOY_PATH` | Absolute path to a clone of this repository on the VPS |
 
-The server image is published to `godsujoy0001/ampi:<commit-sha>`. Make sure
-the `ampi` repository exists under that Docker Hub account. When you add a
-Next.js service to Compose, give it its own image name (for example
-`${DOCKERHUB_USERNAME}/ampi-client:${IMAGE_TAG}`); the same workflow will
-build and publish that service too.
-
-To run a published version on the VPS, log in to Docker Hub if the image is
-private, then set `IMAGE_TAG` to the commit SHA from the successful
-`production` workflow run:
-
-```bash
-export DOCKERHUB_USERNAME=godsujoy0001
-export IMAGE_TAG=commit-sha-from-the-successful-workflow
-docker compose pull
-docker compose up -d --no-build
-```
-
-Configure DNS and a TLS reverse proxy in front of port 8000 for public
-production traffic.
+Before the first deployment, install Docker Engine and the Compose plugin on
+the VPS, clone this repository into `VPS_DEPLOY_PATH`, and ensure the SSH user
+can run Docker. If the repository is private, configure a read-only deploy key
+for the VPS clone. GHCR packages are private by default, so log in to `ghcr.io`
+on the VPS once with a GitHub token that has `read:packages`; keep the token
+out of the repository. Configure DNS and a TLS reverse proxy in front of port
+8000 for public production traffic.
 
 📡 API Usage Example
 

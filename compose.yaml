@@ -1,6 +1,6 @@
 services:
   server:
-    image: ${DOCKERHUB_USERNAME:-local}/ampi:${IMAGE_TAG:-local}
+    image: ${SERVER_IMAGE:-throttleflow-gateway-server:local}
     build:
       context: ./server
     ports:
