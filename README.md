@@ -28,8 +28,8 @@ Download diagram SVG
 
 Prerequisites
 
-• Docker Engine and Docker Compose
-• Python 3.12+ (for local development without Docker)
+• Docker & Docker Compose
+• Python 3.12+ and Node.js 20+ (for local development without Docker)
 
 1. Clone the Repository
 
@@ -40,46 +40,22 @@ Use code with caution.
 
 2. Configure Environment Variables
 
-The current server does not require environment variables. Redis and
-PostgreSQL configuration can be added when those services are implemented.
+Create a .env file in the root directory:
+env
+DATABASE_URL=postgresql+asyncpg://postgres:postgres@db:5432/pulsegate
+REDIS_URL=redis://redis:6379/0
+UPSTREAM_TARGET_URL=https://httpbin.org
+ADMIN_SECRET_KEY=your_super_secret_admin_key
+Use code with caution.
 
-3. Run the server with Docker Compose
+3. Run with Docker Compose
 
-From the repository root, build and start the server:
-
-```bash
-docker compose up --build -d
-```
-
-- Gateway API: http://localhost:8000
-- Health check: http://localhost:8000/health
-- Interactive API docs: http://localhost:8000/docs
-
-This Compose setup currently runs only the server. Redis, PostgreSQL, and the
-client are not included until those components are implemented/configured. The
-server port is bound to localhost; use a reverse proxy for external access.
-
-### VPS deployment
-
-The `Server CI/CD` GitHub Actions workflow builds and smoke-tests the image on
-pull requests. Pushes to `main` publish it to GitHub Container Registry (GHCR)
-and deploy it over SSH. Configure these repository secrets:
-
-| Secret | Description |
-| --- | --- |
-| `VPS_HOST` | VPS hostname or IP address |
-| `VPS_USER` | SSH user with permission to run Docker Compose |
-| `VPS_SSH_KEY` | Private SSH key for that user |
-| `VPS_KNOWN_HOSTS` | Verified SSH host-key entry for the VPS |
-| `VPS_DEPLOY_PATH` | Absolute path to a clone of this repository on the VPS |
-
-Before the first deployment, install Docker Engine and the Compose plugin on
-the VPS, clone this repository into `VPS_DEPLOY_PATH`, and ensure the SSH user
-can run Docker. If the repository is private, configure a read-only deploy key
-for the VPS clone. GHCR packages are private by default, so log in to `ghcr.io`
-on the VPS once with a GitHub token that has `read:packages`; keep the token
-out of the repository. Configure DNS and a TLS reverse proxy in front of port
-8000 for public production traffic.
+bash
+docker-compose up --build -d
+Use code with caution.
+• Gateway Proxy: http://localhost:8000
+• Interactive API Docs (Swagger): http://localhost:8000/docs
+• Analytics Dashboard: http://localhost:3000
 
 📡 API Usage Example
 
