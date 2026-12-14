@@ -28,8 +28,8 @@ Download diagram SVG
 
 Prerequisites
 
-• Docker & Docker Compose
-• Python 3.12+ and Node.js 20+ (for local development without Docker)
+• Docker Engine and Docker Compose
+• Python 3.12+ (for local development without Docker)
 
 1. Clone the Repository
 
@@ -40,22 +40,69 @@ Use code with caution.
 
 2. Configure Environment Variables
 
-Create a .env file in the root directory:
-env
-DATABASE_URL=postgresql+asyncpg://postgres:postgres@db:5432/pulsegate
-REDIS_URL=redis://redis:6379/0
-UPSTREAM_TARGET_URL=https://httpbin.org
-ADMIN_SECRET_KEY=your_super_secret_admin_key
-Use code with caution.
+The current server does not require environment variables. Redis and
+PostgreSQL configuration can be added when those services are implemented.
 
-3. Run with Docker Compose
+3. Run the server with Docker Compose
 
-bash
-docker-compose up --build -d
-Use code with caution.
-• Gateway Proxy: http://localhost:8000
-• Interactive API Docs (Swagger): http://localhost:8000/docs
-• Analytics Dashboard: http://localhost:3000
+From the repository root, build and start the server:
+
+```bash
+docker compose up --build -d
+```
+
+- Gateway API: http://localhost:8000
+- Health check: http://localhost:8000/health
+- Interactive API docs: http://localhost:8000/docs
+
+This Compose setup currently runs only the server. Redis, PostgreSQL, and the
+client are not included until those components are implemented/configured. The
+server port is bound to localhost; use a reverse proxy for external access.
+
+### CI and Docker Hub publishing
+
+The `Main Docker CI` workflow validates Compose, builds every service image,
+starts the stack, and smoke-tests the server on pull requests to `main` and
+after merges to `main`. Configure `main` branch protection to require its
+`test` check before allowing a PR to merge. This workflow does not publish
+images.
+
+After you approve and merge `main` into `production`, the `Server CI/CD`
+workflow runs the same Compose checks and pushes all service images to Docker
+Hub, tagged with the production commit SHA. The VPS is not deployed to
+automatically.
+
+Docker Hub stores one image per Compose service; the Compose file stays in
+this repository and describes how to run those images together. The current
+stack has only the server. When the Next.js app is added as a Compose service,
+the same build-and-push command will include it.
+
+Add these repository secrets in GitHub:
+
+| Secret | Description |
+| --- | --- |
+| `DOCKERHUB_USERNAME` | Docker Hub account name |
+| `DOCKERHUB_TOKEN` | Docker Hub access token with permission to push |
+
+The server image is published to `godsujoy0001/ampi:<commit-sha>`. Make sure
+the `ampi` repository exists under that Docker Hub account. When you add a
+Next.js service to Compose, give it its own image name (for example
+`${DOCKERHUB_USERNAME}/ampi-client:${IMAGE_TAG}`); the same workflow will
+build and publish that service too.
+
+To run a published version on the VPS, log in to Docker Hub if the image is
+private, then set `IMAGE_TAG` to the commit SHA from the successful
+`production` workflow run:
+
+```bash
+export DOCKERHUB_USERNAME=godsujoy0001
+export IMAGE_TAG=commit-sha-from-the-successful-workflow
+docker compose pull
+docker compose up -d --no-build
+```
+
+Configure DNS and a TLS reverse proxy in front of port 8000 for public
+production traffic.
 
 📡 API Usage Example
 
