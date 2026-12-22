@@ -96,7 +96,7 @@ async def proxy(path: str, request: Request, background: BackgroundTasks):
             request.method,
             "/" + path,
             headers=fwd_headers,
-            params=request.query_params.multi_items(),
+            params=tuple(request.query_params.multi_items()),
             content=body,
         )
         status_code = upstream.status_code
