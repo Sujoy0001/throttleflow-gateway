@@ -38,44 +38,36 @@ git clone https://github.com/yourusername/pulsegate-api-gateway.git
 cd pulsegate-api-gateway
 Use code with caution.
 
-2. Configure Environment Variables
+2. Start the local dependencies
 
-The current server does not require environment variables. Redis and
-PostgreSQL configuration can be added when those services are implemented.
-
-3. Run the server with Docker Compose
-
-From the repository root, build and start the server:
+The Compose stack contains PostgreSQL, Redis, and a stand-in upstream service.
+Start them from the repository root:
 
 ```bash
-docker compose up --build -d
+docker compose up -d
+docker compose ps
+curl http://localhost:9000/get
 ```
 
-- Gateway API: http://localhost:8000
-- Health check: http://localhost:8000/health
-- Interactive API docs: http://localhost:8000/docs
-
-This Compose setup currently runs only the server. Redis, PostgreSQL, and the
-client are not included until those components are implemented/configured. The
-server port is bound to localhost; use a reverse proxy for external access.
+PostgreSQL and Redis should report as healthy, and the upstream should be
+running. The server is not part of this Compose stack and can be run separately
+on the host. Its current implementation does not yet read database, Redis, or
+upstream settings from `server/.env`.
 
 ### CI and Docker Hub publishing
 
-The `Main Docker CI` workflow validates Compose, builds every service image,
-starts the stack, and smoke-tests the server on pull requests to `main` and
-after merges to `main`. Configure `main` branch protection to require its
-`test` check before allowing a PR to merge. This workflow does not publish
-images.
+The `Main Docker CI` workflow validates Compose, starts its dependency
+services, then builds and smoke-tests the server separately on pull requests
+to `main` and after merges to `main`. Configure `main` branch protection to
+require its `test` check before allowing a PR to merge. This workflow does not
+publish images.
 
 After you approve and merge `main` into `production`, the `Server CI/CD`
-workflow runs the same Compose checks and pushes all service images to Docker
-Hub, tagged with the production commit SHA. The VPS is not deployed to
-automatically.
+workflow runs the same checks and pushes the server image to Docker Hub, tagged
+with the production commit SHA. The VPS is not deployed automatically.
 
-Docker Hub stores one image per Compose service; the Compose file stays in
-this repository and describes how to run those images together. The current
-stack has only the server. When the Next.js app is added as a Compose service,
-the same build-and-push command will include it.
+The Compose file stays in this repository and describes the local dependency
+stack. Server images are built and published separately.
 
 Add these repository secrets in GitHub:
 
@@ -85,24 +77,23 @@ Add these repository secrets in GitHub:
 | `DOCKERHUB_TOKEN` | Docker Hub access token with permission to push |
 
 The server image is published to `godsujoy0001/ampi:<commit-sha>`. Make sure
-the `ampi` repository exists under that Docker Hub account. When you add a
-Next.js service to Compose, give it its own image name (for example
-`${DOCKERHUB_USERNAME}/ampi-client:${IMAGE_TAG}`); the same workflow will
-build and publish that service too.
+the `ampi` repository exists under that Docker Hub account.
 
-To run a published version on the VPS, log in to Docker Hub if the image is
-private, then set `IMAGE_TAG` to the commit SHA from the successful
-`production` workflow run:
+To run a published server image, start the dependency stack, then run the
+server container separately. Log in to Docker Hub if the image is private and
+replace the tag with the commit SHA from the successful `production` workflow:
 
 ```bash
-export DOCKERHUB_USERNAME=godsujoy0001
-export IMAGE_TAG=commit-sha-from-the-successful-workflow
-docker compose pull
-docker compose up -d --no-build
+docker compose up -d
+docker run --detach --name gateway-server \
+  --publish 127.0.0.1:8000:8000 \
+  godsujoy0001/ampi:commit-sha-from-the-successful-workflow
 ```
 
-Configure DNS and a TLS reverse proxy in front of port 8000 for public
-production traffic.
+The gateway API is available at http://localhost:8000, with its health check at
+http://localhost:8000/health and interactive API docs at
+http://localhost:8000/docs. The port is bound to localhost; use a reverse proxy
+for external access.
 
 📡 API Usage Example
 

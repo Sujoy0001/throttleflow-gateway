@@ -19,11 +19,13 @@ jobs:
       - name: Validate Compose configuration
         run: docker compose config --quiet
 
-      - name: Build all Compose images
-        run: docker compose build
-
-      - name: Start Compose stack
+      - name: Start dependency services
         run: docker compose up --detach --no-build
+
+      - name: Build and start server
+        run: |
+          docker build --tag gateway-server:test ./server
+          docker run --detach --name gateway-server --publish 127.0.0.1:8000:8000 gateway-server:test
 
       - name: Smoke test server endpoints
         shell: bash
@@ -40,4 +42,6 @@ jobs:
 
       - name: Stop Compose stack
         if: always()
-        run: docker compose down --remove-orphans
+        run: |
+          docker rm --force gateway-server
+          docker compose down --remove-orphans
