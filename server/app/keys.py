@@ -18,7 +18,10 @@ class KeyInfo:
 
 async def _cache_get(key: str) -> str | None:
     try:
-        return await redis_client.get(key)
+        value = await redis_client.get(key)
+        if isinstance(value, bytes):
+            return value.decode("utf-8")
+        return value
     except RedisError:
         return None # treat a cache failure as a cache miss
     
