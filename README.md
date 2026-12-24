@@ -40,19 +40,44 @@ Use code with caution.
 
 2. Start the local dependencies
 
-The Compose stack contains PostgreSQL, Redis, and a stand-in upstream service.
-Start them from the repository root:
+The Compose stack contains PostgreSQL, Redis, a stand-in upstream service, the
+FastAPI server, and the Next.js dashboard. Start it from the repository root:
 
 ```bash
-docker compose up -d
+docker compose up --build -d
 docker compose ps
 curl http://localhost:9000/get
 ```
 
-PostgreSQL and Redis should report as healthy, and the upstream should be
-running. The server is not part of this Compose stack and can be run separately
-on the host. Its current implementation does not yet read database, Redis, or
-upstream settings from `server/.env`.
+Open the dashboard at http://localhost:3000. The backend is available at
+http://localhost:8000, with its health check at `/health` and interactive API
+docs at `/docs`. The dashboard asks for the backend's `ADMIN_API_KEY`; configure
+a strong value in `server/.env` before deploying. For a fresh checkout, copy
+`server/.env.example` to `server/.env` and set a unique secret.
+
+For frontend-only development, follow [the client setup guide](client/README.md).
+
+### Test the gateway with k6
+
+The bounded smoke test sends traffic only to the local gateway: one virtual
+user for 10 seconds, with a one-second pause between requests. Install k6 if it
+is not already available, then run this in PowerShell:
+
+```powershell
+$secret = Read-Host -AsSecureString "Paste a gateway API key"
+$credential = New-Object System.Net.NetworkCredential("", $secret)
+$env:API_KEY = $credential.Password
+$env:BASE_URL = "http://127.0.0.1:8001"
+k6 run .\tests\k6\proxy.js
+Remove-Item Env:\API_KEY
+Remove-Item Env:\BASE_URL
+Remove-Variable secret, credential
+```
+
+Use the gateway's mapped host port for `BASE_URL`. The test requires a valid
+key created in the dashboard and checks for a successful proxied response and
+rate-limit headers. Requests appear in the dashboard analytics and in
+`docker compose logs -f server`.
 
 ### CI and Docker Hub publishing
 
