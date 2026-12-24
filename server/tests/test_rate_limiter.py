@@ -5,7 +5,7 @@ import redis.asyncio as redis
 from app.services.rate_limiter import SlidingWindowLimiter
 
 async def test_never_exceeds_limit_under_concurrency():
-    client = redis.from_url("redis://localhost:6379/1", decode_responses=True)
+    client = redis.from_url("redis://localhost:6379/1", decode_responses=True, max_connections=600)
     limiter = SlidingWindowLimiter(client)
     key = f"test:{uuid.uuid4().hex}"
     try:
@@ -18,7 +18,7 @@ async def test_never_exceeds_limit_under_concurrency():
         
         
 async def test_window_slides():
-    client = redis.from_url("redis://localhost:6379/1", decode_responses=True)
+    client = redis.from_url("redis://localhost:6379/1", decode_responses=True, max_connections=600)
     limiter = SlidingWindowLimiter(client)
     key = f"test:{uuid.uuid4().hex}"
     try:
