@@ -61,4 +61,13 @@ async def revoke_key(key_id: UUID, session: AsyncSession = Depends(get_session))
     row.is_active = False
     row.revoked_at = datetime.now(timezone.utc)
     await session.commit()
-    await redis_client.delete(f"apikey:{row.key_hash}") 
+    await redis_client.delete(f"apikey:{row.key_hash}")
+
+
+@router.delete("/keys/{key_id}/permanent", status_code=204)
+async def permanently_delete_key(key_id: UUID, session: AsyncSession = Depends(get_session)):
+    row = await _get_or_404(session, key_id)
+    key_hash = row.key_hash
+    await session.delete(row)
+    await session.commit()
+    await redis_client.delete(f"apikey:{key_hash}")

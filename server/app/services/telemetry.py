@@ -31,9 +31,9 @@ async def flusher(stop: asyncio.Event) -> None:
         
         while len(batch) < BATCH_SIZE and not queue.empty():
             batch.append(queue.get_nowait())
-            try:
-                async with SessionLocal() as session:
-                    await session.execute(insert(RequestLog), batch)
-                    await session.commit()
-            except Exception:
-                log.exception("failed to write %d telemetry rows", len(batch))
+        try:
+            async with SessionLocal() as session:
+                await session.execute(insert(RequestLog), batch)
+                await session.commit()
+        except Exception:
+            log.exception("failed to write %d telemetry rows", len(batch))
