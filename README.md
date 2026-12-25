@@ -10,7 +10,7 @@ Download diagram SVG
 ✨ Key Features
 
 • Sliding-Window Rate Limiting: Uses Redis atomic Lua scripts / sorted sets to prevent burst traffic spikes with sub-5ms proxy overhead.
-• API Key Management: Generate, revoke, and configure custom per-minute/per-hour request quotas per client key.
+• API Key Management: Generate, revoke, permanently delete, and configure custom per-minute/per-hour request quotas per client key.
 • Non-Blocking Telemetry: Captures HTTP status codes, upstream latency, client IP, and throttled (429 Too Many Requests) events using FastAPI background tasks without slowing down client responses.
 • Real-Time Analytics Dashboard: Visualizes requests per second (RPS), P95/P99 latency percentiles, and error rate spikes.
 • Containerized Deployment: Fully Dockerized multi-service setup ready for local development or cloud deployment.
@@ -44,6 +44,9 @@ The Compose stack contains PostgreSQL, Redis, a stand-in upstream service, the
 FastAPI server, and the Next.js dashboard. Start it from the repository root:
 
 ```bash
+Use `DELETE /admin/keys/{key_id}` to revoke a key without deleting its record.
+Use `DELETE /admin/keys/{key_id}/permanent` to permanently delete the key;
+existing request logs are retained with their key reference cleared.bash
 docker compose up --build -d
 docker compose ps
 curl http://localhost:9000/get

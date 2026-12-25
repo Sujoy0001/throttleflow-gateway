@@ -48,6 +48,10 @@ function formatNumber(value: number, maximumFractionDigits = 0) {
   return new Intl.NumberFormat("en-US", { maximumFractionDigits }).format(value);
 }
 
+function formatRpsAxis(value: number) {
+  return new Intl.NumberFormat("en-US", { maximumSignificantDigits: 2 }).format(value);
+}
+
 function formatDate(value: string) {
   return new Intl.DateTimeFormat("en-US", {
     dateStyle: "medium",
@@ -91,12 +95,27 @@ export function Dashboard() {
     }
   }, []);
 
-  const chartBars = useMemo(() => {
-    const maxRps = Math.max(...series.map((point) => point.rps), 0);
-    return series.slice(-48).map((point) => ({
+  const chart = useMemo(() => {
+    const pointCount = Math.min(series.length, 48);
+    const points = pointCount === series.length
+      ? series
+      : Array.from({ length: pointCount }, (_, index) =>
+        series[Math.round((index / (pointCount - 1)) * (series.length - 1))],
+      );
+    const maxRps = Math.max(...points.map((point) => point.rps), 0);
+    const maxValue = maxRps > 0 ? maxRps * 1.1 : 1;
+    const plottedPoints = points.map((point, index) => ({
       ...point,
-      height: maxRps > 0 ? Math.max((point.rps / maxRps) * 100, 4) : 0,
+      x: points.length > 1 ? 62 + (index / (points.length - 1)) * 926 : 525,
+      y: 14 + (1 - point.rps / maxValue) * 180,
     }));
+    const linePath = plottedPoints
+      .map((point, index) => `${index === 0 ? "M" : "L"} ${point.x} ${point.y}`)
+      .join(" ");
+    const areaPath = plottedPoints.length
+      ? `${linePath} L ${plottedPoints[plottedPoints.length - 1].x} 202 L ${plottedPoints[0].x} 202 Z`
+      : "";
+    return { points: plottedPoints, maxValue, linePath, areaPath };
   }, [series]);
 
   async function connect(event: FormEvent<HTMLFormElement>) {
@@ -159,11 +178,38 @@ export function Dashboard() {
     }
   }
 
+  async function permanentlyDeleteKey(key: ApiKey) {
+    const message = `Permanently delete the key for ${key.client_name}? This cannot be undone.`;
+    if (!token || !window.confirm(message)) return;
+    setError("");
+    try {
+      await requestJson<void>(
+        `/api/admin/keys/${encodeURIComponent(key.id)}/permanent`,
+        token,
+        { method: "DELETE" },
+      );
+      setKeys((current) => current.filter((item) => item.id !== key.id));
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Could not permanently delete API key.");
+    }
+  }
+
+  async function copyCreatedKey() {
+    if (!newKey) return;
+    try {
+      await navigator.clipboard.writeText(newKey.api_key);
+      setNewKey(null);
+    } catch {
+      setError("Clipboard access failed. Select and copy the key manually.");
+    }
+  }
+
   function disconnect() {
     setToken("");
     setSummary(null);
     setSeries([]);
     setKeys([]);
+    setNewKey(null);
     setError("");
   }
 
@@ -267,21 +313,41 @@ export function Dashboard() {
               <div><h2>Request traffic</h2><p className="muted">Requests per second over time</p></div>
               <div className="chart-legend"><span className="legend-dot" /> Requests / sec</div>
             </div>
-            {chartBars.length > 0 ? (
-              <div className="chart" role="img" aria-label="Requests per second over time">
-                <div className="chart-y-labels"><span>Peak</span><span>0</span></div>
-                <div className="chart-bars">
-                  {chartBars.map((point) => (
-                    <div className="chart-bar-column" key={point.bucket} title={`${formatNumber(point.rps, 2)} req/s · ${formatDate(point.bucket)}`}>
-                      <div className="chart-bar" style={{ height: `${point.height}%` }} />
-                    </div>
+            {chart.points.length > 0 ? (
+              <div className="chart">
+                <svg className="chart-svg" viewBox="0 0 1000 220" preserveAspectRatio="none" role="img" aria-label="Requests per second over time">
+                  <defs>
+                    <linearGradient id="traffic-area" x1="0" x2="0" y1="0" y2="1">
+                      <stop offset="0%" stopColor="#6374f5" stopOpacity=".24" />
+                      <stop offset="100%" stopColor="#6374f5" stopOpacity=".015" />
+                    </linearGradient>
+                  </defs>
+                  {[0, 1, 2, 3].map((index) => {
+                    const y = 14 + index * 60;
+                    const value = chart.maxValue * (1 - index / 3);
+                    return (
+                      <g key={index}>
+                        <line className="chart-gridline" x1="62" x2="988" y1={y} y2={y} />
+                        <text className="chart-tick" x="0" y={y + 4}>{formatRpsAxis(value)}</text>
+                      </g>
+                    );
+                  })}
+                  <path d={chart.areaPath} fill="url(#traffic-area)" />
+                  <path className="chart-line" d={chart.linePath} />
+                  {chart.points.map((point) => (
+                    <circle className="chart-point" key={point.bucket} cx={point.x} cy={point.y} r="3.5">
+                      <title>{`${formatNumber(point.rps, 2)} req/s · ${formatDate(point.bucket)}`}</title>
+                    </circle>
                   ))}
-                </div>
+                </svg>
               </div>
             ) : (
               <div className="chart-empty">{loading ? "Loading traffic data…" : "No request traffic recorded in this time range."}</div>
             )}
-            <div className="chart-axis"><span>{series[0] ? formatDate(series[0].bucket) : "Start of range"}</span><span>Now</span></div>
+            <div className="chart-axis">
+              <span>{chart.points[0] ? formatDate(chart.points[0].bucket) : "Start of range"}</span>
+              <span>{chart.points.length ? formatDate(chart.points[chart.points.length - 1].bucket) : "Now"}</span>
+            </div>
           </section>
 
           <section className="panel keys-panel" id="api-keys">
@@ -293,10 +359,7 @@ export function Dashboard() {
             {newKey && (
               <div className="key-created" role="status">
                 <div><strong>API key created — copy it now.</strong><p>This secret is shown only once and cannot be retrieved later.</p><code>{newKey.api_key}</code></div>
-                <button
-                  className="button button-secondary"
-                  onClick={() => void navigator.clipboard.writeText(newKey.api_key).catch(() => setError("Clipboard access failed. Select and copy the key manually."))}
-                >
+                <button className="button button-secondary" onClick={() => void copyCreatedKey()}>
                   Copy key
                 </button>
                 <button className="icon-button" aria-label="Dismiss new key" onClick={() => setNewKey(null)}>×</button>
@@ -321,7 +384,10 @@ export function Dashboard() {
                       <td>{formatNumber(key.rate_limit_per_minute)} / min{key.rate_limit_per_hour ? ` · ${formatNumber(key.rate_limit_per_hour)} / hr` : ""}</td>
                       <td>{formatDate(key.created_at)}</td>
                       <td><span className={`key-status ${key.is_active ? "status-active" : "status-revoked"}`}><span />{key.is_active ? "Active" : "Revoked"}</span></td>
-                      <td>{key.is_active && <button className="revoke-button" onClick={() => void revokeKey(key)}>Revoke</button>}</td>
+                      <td className="key-actions">
+                        {key.is_active && <button className="revoke-button" onClick={() => void revokeKey(key)}>Revoke</button>}
+                        <button className="delete-key-button" onClick={() => void permanentlyDeleteKey(key)}>Delete</button>
+                      </td>
                     </tr>
                   ))}
                   {keys.length === 0 && <tr><td className="empty-table" colSpan={6}>{loading ? "Loading API keys…" : "No API keys yet. Create one above to get started."}</td></tr>}
