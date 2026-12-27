@@ -91,13 +91,13 @@ require its `test` check before allowing a PR to merge. This workflow does not
 publish images.
 
 After you approve and merge `main` into `production`, the `Server CI/CD`
-workflow runs the same checks and pushes the server image to Docker Hub with
-both the production commit SHA and the `latest` tag. The VPS is not deployed
-automatically.
+workflow runs the same checks and pushes one image containing the API server
+and dashboard to Docker Hub with both the production commit SHA and the
+`latest` tag. The VPS is not deployed automatically.
 
-The Compose file stays in this repository. It pulls the published server image
-by default and builds the dashboard locally. Use `docker compose up --build`
-when you want to build the server from your checkout instead.
+The Compose file stays in this repository and pulls the combined app image by
+default. Use `docker compose up --build` when you want to build it from your
+checkout instead.
 
 Add these repository secrets in GitHub:
 
@@ -106,13 +106,19 @@ Add these repository secrets in GitHub:
 | `DOCKERHUB_USERNAME` | Docker Hub account name |
 | `DOCKERHUB_TOKEN` | Docker Hub access token with permission to push |
 
-The server image is published to `godsujoy0001/ampi:<commit-sha>` and
+The combined app image is published to `godsujoy0001/ampi:<commit-sha>` and
 `godsujoy0001/ampi:latest`. Make the `ampi` Docker Hub repository public so
 developers can pull it without logging in.
 
+Pull the one image containing the frontend and backend with:
+
+```powershell
+docker pull godsujoy0001/ampi:latest
+```
+
 To start the full stack from a checkout, create the runtime env file and set a
-unique admin key. Compose pulls the server image and starts Postgres and Redis;
-it builds the dashboard from the checkout:
+unique admin key. Compose pulls the combined app image and starts Postgres and
+Redis:
 
 ```powershell
 Copy-Item server/.env.example server/.env
@@ -122,13 +128,14 @@ docker compose up -d
 ```
 
 To pin a particular production build, set `IMAGE_TAG` to its commit SHA before
-running Compose. You can also pull the image directly with
-`docker pull godsujoy0001/ampi:latest`. The server image needs Postgres, Redis,
-and runtime environment values to serve requests, so use the Compose stack or
-provide those dependencies when running it by itself.
+pulling and starting Compose. The single app image contains both frontend and
+backend, and exposes ports 3000 and 8000. It still needs Postgres, Redis, and
+runtime environment values, so use the Compose stack or provide those
+dependencies when running it by itself.
 
 ```powershell
 $env:IMAGE_TAG = "commit-sha-from-production-workflow"
+docker compose pull server
 docker compose up -d
 Remove-Item Env:\IMAGE_TAG
 ```
