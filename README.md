@@ -91,11 +91,13 @@ require its `test` check before allowing a PR to merge. This workflow does not
 publish images.
 
 After you approve and merge `main` into `production`, the `Server CI/CD`
-workflow runs the same checks and pushes the server image to Docker Hub, tagged
-with the production commit SHA. The VPS is not deployed automatically.
+workflow runs the same checks and pushes the server image to Docker Hub with
+both the production commit SHA and the `latest` tag. The VPS is not deployed
+automatically.
 
-The Compose file stays in this repository and describes the local dependency
-stack. Server images are built and published separately.
+The Compose file stays in this repository. It pulls the published server image
+by default and builds the dashboard locally. Use `docker compose up --build`
+when you want to build the server from your checkout instead.
 
 Add these repository secrets in GitHub:
 
@@ -104,24 +106,32 @@ Add these repository secrets in GitHub:
 | `DOCKERHUB_USERNAME` | Docker Hub account name |
 | `DOCKERHUB_TOKEN` | Docker Hub access token with permission to push |
 
-The server image is published to `godsujoy0001/ampi:<commit-sha>`. Make sure
-the `ampi` repository exists under that Docker Hub account.
+The server image is published to `godsujoy0001/ampi:<commit-sha>` and
+`godsujoy0001/ampi:latest`. Make the `ampi` Docker Hub repository public so
+developers can pull it without logging in.
 
-To run a published server image, start the dependency stack, then run the
-server container separately. Log in to Docker Hub if the image is private and
-replace the tag with the commit SHA from the successful `production` workflow:
+To start the full stack from a checkout, create the runtime env file and set a
+unique admin key. Compose pulls the server image and starts Postgres and Redis;
+it builds the dashboard from the checkout:
 
-```bash
+```powershell
+Copy-Item server/.env.example server/.env
+# Edit server/.env and replace ADMIN_API_KEY with a unique value
+docker compose pull server
 docker compose up -d
-docker run --detach --name gateway-server \
-  --publish 127.0.0.1:8000:8000 \
-  godsujoy0001/ampi:commit-sha-from-the-successful-workflow
 ```
 
-The gateway API is available at http://localhost:8000, with its health check at
-http://localhost:8000/health and interactive API docs at
-http://localhost:8000/docs. The port is bound to localhost; use a reverse proxy
-for external access.
+To pin a particular production build, set `IMAGE_TAG` to its commit SHA before
+running Compose. You can also pull the image directly with
+`docker pull godsujoy0001/ampi:latest`. The server image needs Postgres, Redis,
+and runtime environment values to serve requests, so use the Compose stack or
+provide those dependencies when running it by itself.
+
+```powershell
+$env:IMAGE_TAG = "commit-sha-from-production-workflow"
+docker compose up -d
+Remove-Item Env:\IMAGE_TAG
+```
 
 📡 API Usage Example
 

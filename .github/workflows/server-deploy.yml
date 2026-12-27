@@ -73,5 +73,5 @@ jobs:
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
 
-      - name: Build and push Compose images
-        run: docker buildx build --push --tag "${DOCKERHUB_USERNAME}/ampi:${IMAGE_TAG}" ./server
+      - name: Build and push server image tags
+        run: docker buildx build --push --tag "${DOCKERHUB_USERNAME}/ampi:${IMAGE_TAG}" --tag "${DOCKERHUB_USERNAME}/ampi:latest" ./server
