@@ -23,7 +23,7 @@ services:
 
   server:
     build: ./server
-    image: ${DOCKERHUB_USERNAME:-local}/ampi:${IMAGE_TAG:-dev}
+    image: ${DOCKERHUB_USERNAME:-godsujoy0001}/ampi:${IMAGE_TAG:-latest}
     env_file:
       - ./server/.env
     environment:
