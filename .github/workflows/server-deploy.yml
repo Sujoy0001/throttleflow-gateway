@@ -16,6 +16,9 @@ jobs:
       - name: Check out source
         uses: actions/checkout@v4
 
+      - name: Create server environment file for CI
+        run: cp server/.env.example server/.env
+
       - name: Validate Compose configuration
         run: docker compose config --quiet
 
