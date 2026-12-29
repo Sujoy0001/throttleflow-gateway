@@ -22,14 +22,17 @@ services:
       retries: 10
 
   server:
-    build: ./server
+    build: .
     image: ${DOCKERHUB_USERNAME:-godsujoy0001}/ampi:${IMAGE_TAG:-latest}
     env_file:
       - ./server/.env
     environment:
       DATABASE_URL: postgresql+asyncpg://gateway:gateway@postgres:5432/gateway
       REDIS_URL: redis://redis:6379/0
-    ports: ["127.0.0.1:${SERVER_PORT:-8000}:8000"]
+      GATEWAY_API_URL: http://127.0.0.1:8000
+    ports:
+      - "127.0.0.1:${SERVER_PORT:-8000}:8000"
+      - "127.0.0.1:${CLIENT_PORT:-3000}:3000"
     depends_on:
       postgres: {condition: service_healthy}
       redis: {condition: service_healthy}
@@ -37,16 +40,6 @@ services:
 
   upstream:
     image: traefik/whoami
-
-
-  client:
-    build: ./client
-    image: ${DOCKERHUB_USERNAME:-local}/ampi-client:${IMAGE_TAG:-dev}
-    environment:
-      GATEWAY_API_URL: http://server:8000
-    ports: ["127.0.0.1:${CLIENT_PORT:-3000}:3000"]
-    depends_on:
-      server: {condition: service_started}
 
 
 volumes:
